@@ -172,8 +172,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app), WorkoutNav {
         viewModelScope.launch { marksRepo.update(date, change) }
     }
 
-    fun setMenstruation(from: LocalDate, to: LocalDate, value: Boolean?) {
-        viewModelScope.launch { marksRepo.setMenstruation(from, to, value) }
+    fun setMenstruation(
+        from: LocalDate,
+        to: LocalDate,
+        value: Boolean?,
+        previousSpan: Pair<LocalDate, LocalDate>?,
+    ) {
+        viewModelScope.launch { marksRepo.setMenstruation(from, to, value, previousSpan) }
     }
 
     fun saveWeight(date: LocalDate, weightKg: Double?) {

@@ -46,24 +46,35 @@ class DayMarksRepository(context: Context) {
         persist(updated)
     }
 
-    /** Месячные на каждый день от [from] до [to] включительно. Один проход и одна запись. */
-    suspend fun setMenstruation(from: LocalDate, to: LocalDate, value: Boolean?) {
+    /** Отмечает диапазон включительно и при редактировании снимает дни за его новыми границами. */
+    suspend fun setMenstruation(
+        from: LocalDate,
+        to: LocalDate,
+        value: Boolean?,
+        previousSpan: Pair<LocalDate, LocalDate>? = null,
+    ) {
         val start = minOf(from, to)
         val end = maxOf(from, to)
-        val current = _marks.value.toMutableList()
+        val current = _marks.value.associateBy { it.date }.toMutableMap()
+        if (previousSpan != null) {
+            for (marks in _marks.value) {
+                if (marks.menstruation == true &&
+                    marks.date in previousSpan.first..previousSpan.second &&
+                    marks.date !in start..end
+                ) {
+                    val cleared = marks.copy(menstruation = null)
+                    if (cleared.isEmpty) current.remove(marks.date) else current[marks.date] = cleared
+                }
+            }
+        }
         var date = start
         while (!date.isAfter(end)) {
-            val index = current.indexOfFirst { it.date == date }
-            val existing = if (index >= 0) current[index] else DayMarks(date)
+            val existing = current[date] ?: DayMarks(date)
             val changed = existing.copy(menstruation = value)
-            when {
-                changed.isEmpty -> if (index >= 0) current.removeAt(index)
-                index >= 0 -> current[index] = changed
-                else -> current.add(changed)
-            }
+            if (changed.isEmpty) current.remove(date) else current[date] = changed
             date = date.plusDays(1)
         }
-        val updated = current.toList()
+        val updated = current.values.toList()
         _marks.value = updated
         persist(updated)
     }
