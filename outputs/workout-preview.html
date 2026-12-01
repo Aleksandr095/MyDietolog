@@ -1,0 +1,243 @@
+<div class="viz-dotted-background" id="md-workout-preview">
+  <div class="md-stage">
+    <section class="md-phone" aria-label="Экран занятия">
+      <header><h2>Всё тело</h2><span>Сегодня, 1 декабря</span></header>
+      <div class="md-line md-progress"><strong id="md-count" aria-live="polite">Выполнено 4 из 5</strong></div>
+      <progress max="5" value="4" aria-labelledby="md-count"></progress>
+      <button type="button" class="md-text" id="md-all">Отметить все выполненными</button>
+      <div class="md-card md-exercises">
+        <label><input class="md-exercise-done" type="checkbox" checked> Приседания</label>
+        <small>В прошлый раз · 40 кг × 10</small>
+        <table class="md-fact" aria-label="Фактические подходы для приседаний">
+          <thead><tr><th scope="col">№</th><th scope="col">Вес, кг</th><th scope="col">Повторы</th><th scope="col" aria-label="Выполнен">✓</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">1</th><td><input aria-label="Вес, подход 1" type="number" min="0" step="any" value="40"></td><td><input aria-label="Повторы, подход 1" type="number" min="0" value="12"></td><td><input aria-label="Подход 1 выполнен" type="checkbox" checked></td></tr>
+            <tr><th scope="row">2</th><td><input aria-label="Вес, подход 2" type="number" min="0" step="any" value="42.5"></td><td><input aria-label="Повторы, подход 2" type="number" min="0" value="10"></td><td><input aria-label="Подход 2 выполнен" type="checkbox" checked></td></tr>
+            <tr><th scope="row">3</th><td><input aria-label="Вес, подход 3" type="number" min="0" step="any" value="42.5"></td><td><input aria-label="Повторы, подход 3" type="number" min="0" value="9"></td><td><input aria-label="Подход 3 выполнен" type="checkbox" checked></td></tr>
+          </tbody>
+        </table>
+        <button type="button" class="md-text" id="md-add-set">+ Подход</button>
+        <label><input class="md-exercise-done" type="checkbox" checked> Жим гантелей</label>
+        <label><input class="md-exercise-done" type="checkbox" checked> Тяга блока</label>
+        <label><input class="md-exercise-done" type="checkbox" checked> Планка</label>
+        <label><input class="md-exercise-done" type="checkbox"> Велотренажёр</label>
+        <small>В прошлый раз · 15 мин</small>
+        <label class="md-minutes">Минуты <input type="number" value="15" min="0" inputmode="numeric"></label>
+      </div>
+      <button type="button" class="md-primary" id="md-save">Сохранить и выйти</button>
+      <span class="md-feedback" role="status"></span>
+    </section>
+    <section class="md-phone" aria-label="Тренировки без программы">
+      <header><h2>Тренировки</h2><span>Сегодня, 1 декабря</span></header>
+      <article class="md-card md-first">
+        <h3>Нет программы</h3>
+        <p>Можно записать свою тренировку или загрузить готовый план.</p>
+        <details class="md-disclosure md-start">
+          <summary>Начать без программы</summary>
+          <label>Первое упражнение <input type="text" placeholder="Например, приседания"></label>
+        </details>
+        <details class="md-disclosure">
+          <summary>Загрузить программу</summary>
+          <p>В приложении откроется выбор JSON-файла.</p>
+        </details>
+      </article>
+    </section>
+    <section class="md-phone" aria-label="Упражнения программы">
+      <header><h2>План тренировки</h2><span>Всё тело · 1 декабря</span></header>
+      <article class="md-card md-first">
+        <table class="md-prescription">
+          <thead><tr><th scope="col">Упражнение</th><th scope="col">Подх.</th><th scope="col">Повт.</th><th scope="col">Кг</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Приседания</th><td>3</td><td>10–12</td><td>40</td></tr>
+            <tr><th scope="row">Жим гантелей</th><td>3</td><td>10</td><td>12</td></tr>
+            <tr><th scope="row">Тяга блока</th><td>3</td><td>12</td><td>30</td></tr>
+            <tr><th scope="row">Планка</th><td>3</td><td colspan="2">40 сек</td></tr>
+            <tr><th scope="row">Велотренажёр</th><td colspan="3">15 мин</td></tr>
+          </tbody>
+        </table>
+      </article>
+    </section>
+    <section class="md-phone" aria-label="Вкладка тренировок">
+      <header><h2>Тренировки</h2><span>Декабрь 2026</span></header>
+      <div class="md-week" aria-label="Неделя с 30 ноября по 6 декабря"></div>
+      <article class="md-card" aria-live="polite">
+        <div class="md-line"><small id="md-date"></small><span class="md-badge" id="md-status"></span></div>
+        <h3 id="md-name"></h3>
+        <p id="md-detail"></p>
+        <button type="button" class="md-primary" id="md-open"></button>
+      </article>
+      <details class="md-disclosure" id="md-plan" hidden>
+        <summary>Посмотреть план</summary>
+        <p>Приседания, жим гантелей, тяга блока, планка и велотренажёр.</p>
+      </details>
+      <div class="md-links">
+        <details class="md-disclosure"><summary>Программа</summary><label><input id="md-program" type="checkbox" checked> Программа загружена</label></details>
+        <details class="md-disclosure"><summary>История</summary><p>30 ноября · Силовая тренировка · выполнено</p></details>
+      </div>
+    </section>
+  </div>
+</div>
+<style>
+  #md-workout-preview { color-scheme: light dark; --md-bg: light-dark(#f4f5f1,#121614); --md-surface: light-dark(#fff,#1c221e); --md-ink: light-dark(#1a1d1b,#f3f6f2); --md-muted: light-dark(#5e6560,#a3ada6); --md-line: light-dark(#e3e6e0,#373f39); --md-accent: light-dark(#2f6f4f,#a1d8b7); --md-on-accent: light-dark(#fff,#10291c); --md-soft: light-dark(#e4efe8,#293c31); padding: 18px; border-radius: 18px; }
+  #md-workout-preview * { box-sizing: border-box; }
+  #md-workout-preview .md-stage { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,290px),1fr)); gap: 16px; max-width: 720px; margin: auto; align-items: start; }
+  #md-workout-preview .md-phone { background: var(--md-bg); color: var(--md-ink); border: 1px solid var(--md-line); border-radius: 25px; padding: 18px 14px; font: 14px/1.45 Roboto, system-ui, sans-serif; min-width: 0; }
+  #md-workout-preview h2, #md-workout-preview h3, #md-workout-preview p { margin: 0; }
+  #md-workout-preview h2 { font-size: 23px; }
+  #md-workout-preview h3 { font-size: 19px; margin-top: 7px; }
+  #md-workout-preview p { color: var(--md-muted); margin-top: 4px; }
+  #md-workout-preview small, #md-workout-preview header span { color: var(--md-muted); font-size: 12px; }
+  #md-workout-preview button { color: inherit; font: inherit; }
+  #md-workout-preview .md-week { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px; margin: 15px 0; }
+  #md-workout-preview .md-week button { border: 1px solid var(--md-line); border-radius: 10px; background: var(--md-surface); padding: 5px 0; display: grid; justify-items: center; }
+  #md-workout-preview .md-week button[aria-pressed="true"], #md-workout-preview .md-primary { background: var(--md-accent); color: var(--md-on-accent); }
+  #md-workout-preview .md-week span { font-size: 12px; min-height: 17px; }
+  #md-workout-preview .md-line { display: flex; justify-content: space-between; align-items: center; gap: 5px; flex-wrap: wrap; }
+  #md-workout-preview .md-card { padding: 13px; border: 1px solid var(--md-line); border-radius: 16px; background: var(--md-surface); }
+  #md-workout-preview .md-first { margin-top: 15px; }
+  #md-workout-preview .md-start { margin-top: 12px; }
+  #md-workout-preview .md-start summary { background: var(--md-accent); color: var(--md-on-accent); border-radius: 12px; padding: 10px 12px; font-weight: 600; }
+  #md-workout-preview .md-start label { display: grid; gap: 4px; padding-top: 8px; }
+  #md-workout-preview .md-start input { min-width: 0; width: 100%; padding: 7px; color: var(--md-ink); background: var(--md-bg); border: 1px solid var(--md-line); border-radius: 6px; font: inherit; }
+  #md-workout-preview .md-prescription { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  #md-workout-preview .md-prescription th, #md-workout-preview .md-prescription td { text-align: left; padding: 7px 3px; border-bottom: 1px solid var(--md-line); }
+  #md-workout-preview .md-prescription thead { color: var(--md-muted); font-size: 12px; }
+  #md-workout-preview .md-prescription tbody th { font-weight: 500; }
+  #md-workout-preview .md-prescription tr:last-child:is(tbody *) > * { border-bottom: 0; }
+  #md-workout-preview .md-badge { border-radius: 8px; padding: 2px 6px; background: var(--md-soft); color: var(--md-accent); font-size: 12px; }
+  #md-workout-preview .md-primary { border: 0; border-radius: 12px; width: 100%; padding: 10px; min-height: 44px; margin-top: 12px; font-weight: 600; }
+  #md-workout-preview .md-links { display: flex; gap: 16px; border-top: 1px solid var(--md-line); margin-top: 10px; }
+  #md-workout-preview .md-disclosure { flex: 1; }
+  #md-workout-preview summary, #md-workout-preview .md-text { color: var(--md-accent); padding: 11px 0; }
+  #md-workout-preview .md-text { border: 0; background: transparent; text-align: left; min-height: 44px; }
+  #md-workout-preview .md-progress { margin-top: 12px; }
+  #md-workout-preview progress { width: 100%; height: 7px; accent-color: var(--md-accent); }
+  #md-workout-preview .md-exercises label { display: flex; min-height: 44px; gap: 8px; align-items: center; border-bottom: 1px solid var(--md-line); }
+  #md-workout-preview .md-exercises label:last-child { border-bottom: 0; }
+  #md-workout-preview .md-fact { width: 100%; table-layout: fixed; border-spacing: 3px 4px; text-align: center; }
+  #md-workout-preview .md-fact thead { color: var(--md-muted); font-size: 12px; }
+  #md-workout-preview .md-fact th:first-child { width: 16px; }
+  #md-workout-preview .md-fact th:last-child { width: 26px; }
+  #md-workout-preview .md-fact input[type="number"] { width: 100%; min-width: 0; padding: 8px 4px; min-height: 42px; color: var(--md-ink); background: var(--md-bg); border: 1px solid var(--md-line); border-radius: 8px; font: inherit; }
+  #md-workout-preview input { accent-color: var(--md-accent); }
+  #md-workout-preview .md-minutes input { width: 65px; padding: 5px; font: inherit; color: var(--md-ink); border: 1px solid var(--md-line); background: var(--md-bg); border-radius: 6px; }
+  #md-workout-preview .md-feedback { display: block; color: var(--md-muted); font-size: 12px; margin-top: 4px; }
+</style>
+<script>
+(() => {
+  const root = document.getElementById("md-workout-preview");
+  const get = id => root.querySelector("#md-" + id);
+  const days = [
+    ["Пн", "30", "30 ноября", "Силовая тренировка", "Выполнено", "✓", "5 упражнений", "Посмотреть результат"],
+    ["Вт", "1", "Сегодня, 1 декабря", "Всё тело", "Частично", "◐", "5 упражнений", "Продолжить"],
+    ["Ср", "2", "2 декабря", "День отдыха", "", "", "В программе нет занятия", ""],
+    ["Чт", "3", "3 декабря", "Верх тела", "По плану", "○", "5 упражнений", "Посмотреть план"],
+    ["Пт", "4", "4 декабря", "День отдыха", "", "", "В программе нет занятия", ""],
+    ["Сб", "5", "5 декабря", "Ноги и корпус", "По плану", "○", "5 упражнений", "Посмотреть план"],
+    ["Вс", "6", "6 декабря", "День отдыха", "", "", "В программе нет занятия", ""],
+  ];
+  let selected = 1;
+  const week = root.querySelector(".md-week");
+  const session = root.querySelector('[aria-label="Экран занятия"]');
+  const boxes = Array.from(session.querySelectorAll(".md-exercise-done"));
+  const sets = session.querySelector(".md-fact tbody");
+  const feedback = root.querySelector(".md-feedback");
+  const plan = get("plan");
+  const program = get("program");
+  const buttons = days.map(([weekday, number]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    const label = document.createElement("span");
+    label.textContent = weekday;
+    const date = document.createElement("strong");
+    date.textContent = number;
+    const mark = document.createElement("span");
+    mark.setAttribute("aria-hidden", "true");
+    button.append(label, date, mark);
+    week.append(button);
+    return button;
+  });
+  function showDay() {
+    const [, , date, name, status, , detail, action] = days[selected];
+    buttons.forEach((button, index) => {
+      button.setAttribute("aria-pressed", String(selected === index));
+      button.setAttribute("aria-label", [days[index][2], days[index][4]].filter(Boolean).join(", "));
+      button.lastElementChild.textContent = days[index][5];
+    });
+    get("date").textContent = date;
+    get("name").textContent = program.checked ? name : "Нет программы";
+    get("status").textContent = status.toLowerCase();
+    get("status").hidden = !status || !program.checked;
+    get("detail").textContent = program.checked ? detail : "Можно начать самостоятельную тренировку.";
+    get("open").textContent = program.checked ? action : "Начать без программы";
+    get("open").hidden = !action && program.checked;
+    plan.hidden = program.checked ? selected !== 1 : false;
+    plan.open = false;
+    plan.querySelector("summary").textContent = program.checked ? "Посмотреть план" : "Загрузить программу";
+    plan.querySelector("p").textContent = program.checked
+      ? "Приседания, жим гантелей, тяга блока, планка и велотренажёр."
+      : "В приложении здесь откроется выбор JSON-файла.";
+  }
+  buttons.forEach((button, index) => button.addEventListener("click", () => {
+    selected = index;
+    showDay();
+  }));
+  program.addEventListener("change", showDay);
+  get("open").addEventListener("click", () => {
+    if (!program.checked || selected === 1) {
+      session.scrollIntoView({ block: "nearest" });
+      boxes[0].focus({ preventScroll: true });
+    } else {
+      const opening = plan.hidden || !plan.open;
+      plan.querySelector("summary").textContent = selected === 0 ? "Результат тренировки" : "План занятия";
+      plan.querySelector("p").textContent = selected === 0
+        ? "Выполнено 5 из 5 упражнений."
+        : "Разминка, три силовых упражнения и заминка.";
+      plan.hidden = !opening;
+      plan.open = opening;
+    }
+  });
+  function updateProgress() {
+    const count = boxes.filter(box => box.checked).length;
+    get("count").textContent = "Выполнено " + count + " из " + boxes.length;
+    session.querySelector("progress").value = count;
+    get("all").disabled = count === boxes.length;
+    feedback.textContent = "";
+    return count;
+  }
+  boxes.forEach(box => box.addEventListener("change", updateProgress));
+  get("all").addEventListener("click", () => {
+    boxes.forEach(box => { box.checked = true; });
+    sets.querySelectorAll('input[type="checkbox"]').forEach(box => { box.checked = true; });
+    updateProgress();
+  });
+  get("add-set").addEventListener("click", () => {
+    const number = sets.rows.length + 1;
+    const row = sets.rows[0].cloneNode(true);
+    row.querySelector("th").textContent = number;
+    const [weight, reps, done] = row.querySelectorAll("input");
+    weight.value = "";
+    weight.setAttribute("aria-label", "Вес, подход " + number);
+    reps.value = "";
+    reps.setAttribute("aria-label", "Повторы, подход " + number);
+    done.checked = false;
+    done.setAttribute("aria-label", "Подход " + number + " выполнен");
+    sets.append(row);
+    feedback.textContent = "";
+    weight.focus();
+  });
+  get("save").addEventListener("click", () => {
+    const count = updateProgress();
+    const complete = count === boxes.length;
+    days[1][4] = complete ? "Выполнено" : "Частично";
+    days[1][5] = complete ? "✓" : "◐";
+    days[1][7] = complete ? "Посмотреть результат" : "Продолжить";
+    selected = 1;
+    showDay();
+    buttons[1].focus();
+    feedback.textContent = "Результат сохранён в макете.";
+  });
+  showDay();
+  updateProgress();
+})();
+</script>

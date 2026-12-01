@@ -19,16 +19,17 @@ data class DaySummary(
     val meals: List<Meal>,
     val workouts: List<WorkoutLog> = emptyList(),
     val marks: DayMarks? = null,
+    val body: BodyLog? = null,
 ) {
     val photoCount get() = meals.sumOf { it.photoCount }
     val missingMain: List<MealType>
         get() = MealType.main.filter { t -> meals.none { it.type == t } }
     val hasMarks: Boolean get() = marks?.isEmpty == false
-    val hasContent: Boolean get() = meals.isNotEmpty() || workouts.isNotEmpty() || hasMarks
+    val hasBody: Boolean get() = body?.isEmpty == false
+    val hasContent: Boolean get() = meals.isNotEmpty() || workouts.isNotEmpty() || hasMarks || hasBody
 }
 
-data class WeekSummary(val start: LocalDate, val days: List<DaySummary>) {
-    val end: LocalDate get() = start.plusDays(6)
+data class PeriodSummary(val start: LocalDate, val end: LocalDate, val days: List<DaySummary>) {
     val mealCount get() = days.sumOf { it.meals.size }
     val photoCount get() = days.sumOf { it.photoCount }
     val workoutCount get() = days.sumOf { it.workouts.size }
@@ -37,6 +38,20 @@ data class WeekSummary(val start: LocalDate, val days: List<DaySummary>) {
     val stressAverage: Average? get() = days.map { it.marks?.stress }.averageOrNull()
     val menstruationDays: Int get() = days.count { it.marks?.menstruation == true }
 
+    /** Непрерывные участки с отметками внутри выбранных дат. */
+    fun menstruationPeriods(): List<ClosedRange<LocalDate>> = buildList<ClosedRange<LocalDate>> {
+        for (day in days) {
+            if (day.marks?.menstruation != true) continue
+            val previous = lastOrNull()
+            if (previous != null && previous.endInclusive.plusDays(1) == day.date) {
+                removeAt(lastIndex)
+                add(previous.start..day.date)
+            } else {
+                add(day.date..day.date)
+            }
+        }
+    }
+
     /** Дни, которые уже наступили (или сегодня) и в которых нет завтрака, обеда или ужина. */
     fun incompleteDays(today: LocalDate): List<DaySummary> =
         days.filter { !it.date.isAfter(today) && it.missingMain.isNotEmpty() }
@@ -44,41 +59,50 @@ data class WeekSummary(val start: LocalDate, val days: List<DaySummary>) {
     companion object {
         fun build(
             start: LocalDate,
+            end: LocalDate,
             meals: List<Meal>,
-            workouts: List<WorkoutLog> = emptyList(),
-            marks: List<DayMarks> = emptyList(),
-        ): WeekSummary = WeekSummary(
-            start,
-            (0..6).map { i ->
-                val d = start.plusDays(i.toLong())
-                DaySummary(
-                    date = d,
-                    meals = meals.filter { it.date == d }.sortedWith(Repository.mealOrder),
-                    workouts = workouts.filter { it.date == d }.sortedBy { it.createdAt },
-                    marks = marks.firstOrNull { it.date == d },
-                )
-            },
-        )
+            workouts: List<WorkoutLog>,
+            marks: List<DayMarks>,
+            bodyLogs: List<BodyLog>,
+        ): PeriodSummary {
+            require(!end.isBefore(start))
+            val mealsByDate = meals.groupBy { it.date }
+            val workoutsByDate = workouts.groupBy { it.date }
+            val marksByDate = marks.groupBy { it.date }
+            val bodyByDate = bodyLogs.groupBy { it.date }
+
+            val days = generateSequence(start) { day -> if (day < end) day.plusDays(1) else null }
+                .map { day ->
+                    DaySummary(
+                        date = day,
+                        meals = mealsByDate[day].orEmpty().sortedWith(Repository.mealOrder),
+                        workouts = workoutsByDate[day].orEmpty().sortedBy { it.createdAt },
+                        marks = marksByDate[day]?.firstOrNull(),
+                        body = bodyByDate[day]?.firstOrNull(),
+                    )
+                }.toList()
+            return PeriodSummary(start, end, days)
+        }
     }
 }
 
 /**
- * Собирает ZIP за неделю:
- *  diary.md   — питание и факты тренировок по дням;
+ * Собирает ZIP за выбранный период:
+ *  diary.md   — питание, тренировки, отметки и записи о здоровье по дням;
  *  diary.json — те же данные в структурированном виде;
  *  photos/    — фото, имена вида 2026-11-15_lunch_d1_p1.jpg.
  */
 class Exporter(private val context: Context, private val repo: Repository) {
 
-    fun fileName(week: WeekSummary) = "MyDietolog_${week.start}_${week.end}.zip"
+    fun fileName(period: PeriodSummary) = "MyFitness_${period.start}_${period.end}.zip"
 
-    suspend fun buildZip(week: WeekSummary, today: LocalDate): File = withContext(Dispatchers.IO) {
+    suspend fun buildZip(period: PeriodSummary, today: LocalDate): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "export").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
-        val zip = File(dir, fileName(week))
+        val zip = File(dir, fileName(period))
 
         val photoNames = mutableMapOf<String, String>()
-        week.days.forEach { day ->
+        period.days.forEach { day ->
             val typeCounters = mutableMapOf<MealType, Int>()
             day.meals.forEach { meal ->
                 val n = (typeCounters[meal.type] ?: 0) + 1
@@ -94,11 +118,11 @@ class Exporter(private val context: Context, private val repo: Repository) {
 
         ZipOutputStream(zip.outputStream().buffered()).use { zos ->
             zos.putNextEntry(ZipEntry("diary.md"))
-            zos.write(markdown(week, today, photoNames).toByteArray(Charsets.UTF_8))
+            zos.write(markdown(period, today, photoNames).toByteArray(Charsets.UTF_8))
             zos.closeEntry()
 
             zos.putNextEntry(ZipEntry("diary.json"))
-            zos.write(json(week, today, photoNames).toString(2).toByteArray(Charsets.UTF_8))
+            zos.write(json(period, today, photoNames).toString(2).toByteArray(Charsets.UTF_8))
             zos.closeEntry()
 
             photoNames.forEach { (file, entry) ->
@@ -119,26 +143,40 @@ class Exporter(private val context: Context, private val repo: Repository) {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, zip.name)
                 put(MediaStore.Downloads.MIME_TYPE, "application/zip")
-                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/MyDietolog")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/MyFitness")
             }
             val resolver = context.contentResolver
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return@runCatching false
-            resolver.openOutputStream(uri)?.use { out -> zip.inputStream().use { it.copyTo(out) } }
-            true
+            try {
+                val out = resolver.openOutputStream(uri) ?: error("Не удалось открыть файл архива")
+                out.use { zip.inputStream().use { input -> input.copyTo(it) } }
+                true
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
         }.getOrDefault(false)
     }
 
-    private fun markdown(week: WeekSummary, today: LocalDate, photoNames: Map<String, String>): String = buildString {
-        appendLine("# Дневник: ${Ru.weekRange(week.start)}")
+    private fun markdown(period: PeriodSummary, today: LocalDate, photoNames: Map<String, String>): String = buildString {
+        appendLine("# Дневник: ${period.start} — ${period.end}")
         appendLine()
         appendLine(
-            "Приёмов пищи: ${week.mealCount}, фото: ${week.photoCount}, " +
-                "тренировок: ${week.workoutCount}.",
+            "Приёмов пищи: ${period.mealCount}, фото: ${period.photoCount}, " +
+                "тренировок: ${period.workoutCount}.",
         )
-        weekMarksSummary(week)?.let { appendLine(it) }
+        periodMarksSummary(period)?.let { appendLine(it) }
+        val menstruationPeriods = period.menstruationPeriods()
+        if (menstruationPeriods.isNotEmpty()) {
+            appendLine("Периоды месячных в выбранных датах:")
+            menstruationPeriods.forEach { span ->
+                val label = if (span.start == span.endInclusive) "${span.start}" else "${span.start} — ${span.endInclusive}"
+                appendLine("- $label")
+            }
+        }
         appendLine("Калории в этом файле — оценка пользователя, не измерение.")
         appendLine()
-        week.days.forEach { day ->
+        period.days.forEach { day ->
             appendLine("## ${Ru.weekdayDayMonth(day.date)} (${day.date})")
             when {
                 day.date.isAfter(today) -> appendLine("_День ещё не наступил._")
@@ -151,6 +189,7 @@ class Exporter(private val context: Context, private val repo: Repository) {
             val dayKcal = day.meals.mapNotNull { it.totalKcal }
             if (dayKcal.isNotEmpty()) appendLine("Оценка за день (сумма указанного): ${dayKcal.sum()} ккал")
             day.marks?.takeIf { !it.isEmpty }?.let { appendLine("Отметки: ${marksLine(it)}") }
+            day.body?.takeIf { !it.isEmpty }?.let { appendLine("Вес и здоровье: ${bodyLine(it)}") }
             appendLine()
 
             if (day.meals.isNotEmpty()) {
@@ -184,14 +223,28 @@ class Exporter(private val context: Context, private val repo: Repository) {
         }
     }
 
-    private fun weekMarksSummary(week: WeekSummary): String? {
+    private fun periodMarksSummary(period: PeriodSummary): String? {
         val parts = buildList {
-            week.hungerAverage?.let { add("голод — среднее ${formatAverage(it)} из ${DayMarks.SCALE_MAX} (дней: ${it.days})") }
-            week.stressAverage?.let { add("стресс — среднее ${formatAverage(it)} из ${DayMarks.SCALE_MAX} (дней: ${it.days})") }
-            if (week.menstruationDays > 0) add("месячные — ${week.menstruationDays} ${Ru.plural(week.menstruationDays, "день", "дня", "дней")}")
+            period.hungerAverage?.let { add("голод — среднее ${formatAverage(it)} из ${DayMarks.SCALE_MAX} (дней: ${it.days})") }
+            period.stressAverage?.let { add("стресс — среднее ${formatAverage(it)} из ${DayMarks.SCALE_MAX} (дней: ${it.days})") }
+            if (period.menstruationDays > 0) add("месячные — ${period.menstruationDays} ${Ru.plural(period.menstruationDays, "день", "дня", "дней")}")
         }
-        return if (parts.isEmpty()) null else "Отметки за неделю: ${parts.joinToString("; ")}."
+        return if (parts.isEmpty()) null else "Отметки за период: ${parts.joinToString("; ")}."
     }
+
+    private fun bodyLine(body: BodyLog): String = buildList {
+        body.weightKg?.let { add("вес $it кг") }
+        body.waistCm?.let { add("талия $it см") }
+        body.hipsCm?.let { add("бёдра $it см") }
+        body.chestCm?.let { add("грудь $it см") }
+        body.thighCm?.let { add("бедро $it см") }
+        body.armCm?.let { add("рука $it см") }
+        if (body.hasSemavik()) {
+            val dose = body.semavikMg?.let { "$it мг" }
+            val frequency = body.semavikFrequency?.takeIf { it.isNotBlank() }
+            add("Семавик — " + listOfNotNull(dose, frequency).joinToString(", "))
+        }
+    }.joinToString(" · ")
 
     private fun marksLine(marks: DayMarks): String = buildList {
         marks.menstruation?.let { add("месячные — ${if (it) "да" else "нет"}") }
@@ -247,21 +300,31 @@ class Exporter(private val context: Context, private val repo: Repository) {
         appendLine()
     }
 
-    private fun json(week: WeekSummary, today: LocalDate, photoNames: Map<String, String>): JSONObject =
+    private fun json(period: PeriodSummary, today: LocalDate, photoNames: Map<String, String>): JSONObject =
         JSONObject().apply {
-            put("app", "MyDietolog")
-            put("format_version", 3)
-            put("week_start", week.start.toString())
-            put("week_end", week.end.toString())
+            put("app", "MyFitness")
+            put("format_version", 4)
+            put("period_start", period.start.toString())
+            put("period_end", period.end.toString())
+            if (period.start == period.start.weekStart() && period.end == period.start.plusDays(6)) {
+                put("week_start", period.start.toString())
+                put("week_end", period.end.toString())
+            }
+            put("menstruation_periods", JSONArray(period.menstruationPeriods().map { span ->
+                JSONObject().apply {
+                    put("start", span.start.toString())
+                    put("end", span.endInclusive.toString())
+                }
+            }))
             put("note", "kcal — оценка пользователя; workouts — факты тренировок; marks — отметки дня (шкала 0–10)")
             put("marks_summary", JSONObject().apply {
-                put("hunger_average", week.hungerAverage?.let { roundOne(it.value) } ?: JSONObject.NULL)
-                put("hunger_days", week.hungerAverage?.days ?: 0)
-                put("stress_average", week.stressAverage?.let { roundOne(it.value) } ?: JSONObject.NULL)
-                put("stress_days", week.stressAverage?.days ?: 0)
-                put("menstruation_days", week.menstruationDays)
+                put("hunger_average", period.hungerAverage?.let { roundOne(it.value) } ?: JSONObject.NULL)
+                put("hunger_days", period.hungerAverage?.days ?: 0)
+                put("stress_average", period.stressAverage?.let { roundOne(it.value) } ?: JSONObject.NULL)
+                put("stress_days", period.stressAverage?.days ?: 0)
+                put("menstruation_days", period.menstruationDays)
             })
-            put("days", JSONArray(week.days.map { day ->
+            put("days", JSONArray(period.days.map { day ->
                 JSONObject().apply {
                     put("date", day.date.toString())
                     put("future", day.date.isAfter(today))
@@ -274,6 +337,7 @@ class Exporter(private val context: Context, private val repo: Repository) {
                             put("stress", m.stress ?: JSONObject.NULL)
                         }
                     } ?: JSONObject.NULL)
+                    put("body_log", day.body?.takeIf { !it.isEmpty }?.toJson() ?: JSONObject.NULL)
                     put("meals", JSONArray(day.meals.map { meal ->
                         JSONObject().apply {
                             put("type", meal.type.code)

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,9 +26,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,7 +66,7 @@ fun WorkoutsHomeScreen(vm: AppViewModel) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("MyDietolog", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.muted)
+                Text("MyFitness", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.muted)
                 Text(Ru.monthYear(selected), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Palette.ink)
             }
             RoundIcon(AppIcons.left, "Предыдущая неделя", { vm.workouts.selectDate(selected.minusWeeks(1)) })
@@ -80,8 +81,6 @@ fun WorkoutsHomeScreen(vm: AppViewModel) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item { WorkoutWeekStrip(vm, weekStart, today, selected) }
-            item { SecondaryButton("Программа", onClick = { vm.workouts.openProgram() }) }
-
             item {
                 SelectedDayCard(
                     date = selected,
@@ -120,10 +119,22 @@ fun WorkoutsHomeScreen(vm: AppViewModel) {
             }
 
             item {
-                SecondaryButton("История", onClick = { vm.push(Screen.WorkoutHistory) })
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (program != null) {
+                        TextButton(onClick = { vm.workouts.openProgram() }) {
+                            Text("Программа", color = Palette.accentDark)
+                        }
+                    }
+                    TextButton(onClick = { vm.push(Screen.WorkoutHistory) }) {
+                        Text("История", color = Palette.accentDark)
+                    }
+                }
             }
 
-            item {
+            if (selectedSession != null) item {
                 val shape = RoundedCornerShape(14.dp)
                 Row(
                     Modifier
@@ -139,6 +150,12 @@ fun WorkoutsHomeScreen(vm: AppViewModel) {
                 }
             }
         }
+        PrimaryButton(
+            "Выгрузить",
+            onClick = { vm.push(Screen.Export(selected)) },
+            icon = AppIcons.download,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+        )
         val currentProgram = program
         if (showMove && selectedSession != null && currentProgram != null) {
             MoveWorkoutDialog(
@@ -190,11 +207,12 @@ private fun SelectedDayCard(
             program == null -> {
                 Text("Нет программы", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Palette.ink)
                 Text(
-                    "Загрузите JSON-файл программы, чтобы видеть план на неделю.",
+                    "Можно записать свою тренировку или загрузить готовый план.",
                     fontSize = 13.sp,
                     color = Palette.muted,
                 )
-                PrimaryButton("Открыть программу", onClick = onLoadProgram)
+                PrimaryButton("Начать без программы", onClick = onStart)
+                SecondaryButton("Загрузить программу", onClick = onLoadProgram)
             }
             session == null -> {
                 Text("$dayTitle · отдых", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Palette.ink)
@@ -203,7 +221,7 @@ private fun SelectedDayCard(
                     fontSize = 13.sp,
                     color = Palette.muted,
                 )
-                if (!isFuture) SecondaryButton("Тренировка вне плана", onClick = onStart)
+                PrimaryButton("Тренировка вне плана", onClick = onStart)
             }
             else -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -221,7 +239,6 @@ private fun SelectedDayCard(
                         append(Ru.dayMonth(date))
                         append(" · ")
                         append("${session.exercises.size} ${Ru.plural(session.exercises.size, "упражнение", "упражнения", "упражнений")}")
-                        existing?.let { append(" · ${it.markLabel()}") }
                     },
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -236,14 +253,27 @@ private fun SelectedDayCard(
                     )
                 }
                 when {
-                    existing != null ->
-                        PrimaryButton("Продолжить тренировку", onClick = { onOpen(existing) })
-                    isFuture ->
-                        InfoBanner("Тренировку можно начать, когда наступит этот день.")
-                    else -> PrimaryButton("Начать", onClick = onStart)
+                    existing != null -> {
+                        val action = when {
+                            existing.cancelled -> "Открыть запись"
+                            existing.isFullyDone -> "Посмотреть результат"
+                            else -> "Продолжить"
+                        }
+                        PrimaryButton(action, onClick = { onOpen(existing) })
+                    }
+                    isFuture -> PrimaryButton("Посмотреть план", onClick = onSelectPlan)
+                    else -> PrimaryButton("Начать тренировку", onClick = onStart)
                 }
-                SecondaryButton("Посмотреть план", onClick = onSelectPlan)
-                SecondaryButton("Перенести", onClick = onMove)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (!isFuture || existing != null) {
+                        TextButton(onClick = onSelectPlan) {
+                            Text("Посмотреть план", color = Palette.accentDark)
+                        }
+                    }
+                    TextButton(onClick = onMove) {
+                        Text("Перенести", color = Palette.accentDark)
+                    }
+                }
             }
         }
     }
@@ -258,6 +288,12 @@ private fun WorkoutWeekStrip(vm: AppViewModel, weekStart: LocalDate, today: Loca
             val isToday = d == today
             val hasSession = vm.workouts.sessionOn(d) != null
             val mark = vm.workouts.weekMark(d)
+            val (symbol, status) = when (mark) {
+                WeekDayMark.DONE -> "✓" to "Выполнено"
+                WeekDayMark.PARTIAL -> "◐" to "Частично выполнено"
+                WeekDayMark.PLANNED -> "○" to "По плану"
+                WeekDayMark.EMPTY -> "" to "Без отметки"
+            }
             val shape = RoundedCornerShape(14.dp)
             Column(
                 modifier = Modifier
@@ -284,6 +320,7 @@ private fun WorkoutWeekStrip(vm: AppViewModel, weekStart: LocalDate, today: Loca
                     .clickable { vm.workouts.selectDate(d) }
                     .semantics {
                         contentDescription = Ru.weekdayDayMonth(d)
+                        stateDescription = status
                         this.selected = sel
                     },
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -301,16 +338,12 @@ private fun WorkoutWeekStrip(vm: AppViewModel, weekStart: LocalDate, today: Loca
                     fontWeight = FontWeight.SemiBold,
                     color = if (sel) Color.White.copy(alpha = 0.85f) else Palette.muted,
                 )
-                Spacer(Modifier.height(4.dp))
-                Dot(
-                    on = mark == WeekDayMark.DONE || mark == WeekDayMark.PARTIAL || mark == WeekDayMark.PLANNED,
-                    onColor = when {
-                        sel -> Color.White
-                        mark == WeekDayMark.DONE -> Palette.accent
-                        mark == WeekDayMark.PARTIAL -> Palette.accentDark
-                        else -> Palette.dotOff
-                    },
-                    offColor = if (sel) Color.White.copy(alpha = 0.3f) else Palette.dotOff,
+                Text(
+                    symbol,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (sel) Color.White else Palette.accentDark,
+                    modifier = Modifier.clearAndSetSemantics {},
                 )
             }
         }

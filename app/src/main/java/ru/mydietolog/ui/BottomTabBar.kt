@@ -27,8 +27,8 @@ fun BottomTabBar(tab: MainTab, onSelect: (MainTab) -> Unit) {
     Column(Modifier.fillMaxWidth().background(Palette.surface)) {
         HorizontalDivider(color = Palette.line)
         Row(Modifier.fillMaxWidth().height(56.dp)) {
-            TabItem("Дневник", tab == MainTab.DIARY, Modifier.weight(1f)) { onSelect(MainTab.DIARY) }
             TabItem("Тренировки", tab == MainTab.WORKOUTS, Modifier.weight(1f)) { onSelect(MainTab.WORKOUTS) }
+            TabItem("Дневник", tab == MainTab.DIARY, Modifier.weight(1f)) { onSelect(MainTab.DIARY) }
         }
     }
 }
