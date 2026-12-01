@@ -56,10 +56,10 @@ class MainActivity : ComponentActivity() {
 
                 Column(Modifier.fillMaxSize().background(Palette.bg)) {
                     Box(Modifier.weight(1f)) {
-                        BackHandler(enabled = screen !is Screen.Day || vm.tab == MainTab.WORKOUTS) {
+                        BackHandler(enabled = screen != Screen.WorkoutsHome) {
                             when {
                                 vm.back() -> Unit
-                                vm.tab == MainTab.WORKOUTS -> vm.selectTab(MainTab.DIARY)
+                                vm.tab == MainTab.DIARY -> vm.selectTab(MainTab.WORKOUTS)
                                 else -> finish()
                             }
                         }
@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
                             Screen.Day -> DayScreen(vm)
                             Screen.Edit -> MealEditScreen(vm)
                             is Screen.Month -> MonthScreen(vm, screen.month)
-                            is Screen.Export -> ExportScreen(vm, screen.weekStart)
+                            is Screen.Export -> ExportScreen(vm, screen.initialDate)
                             Screen.WorkoutsHome -> WorkoutsHomeScreen(vm)
                             Screen.WorkoutSession -> WorkoutSessionScreen(vm)
                             is Screen.WorkoutPlan -> WorkoutPlanScreen(vm, screen.date)

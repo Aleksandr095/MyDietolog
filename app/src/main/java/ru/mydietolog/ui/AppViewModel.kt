@@ -24,7 +24,7 @@ import ru.mydietolog.data.MealType
 import ru.mydietolog.data.Repository
 import ru.mydietolog.data.ReminderSettings
 import ru.mydietolog.data.ReminderSettingsRepository
-import ru.mydietolog.data.WeekSummary
+import ru.mydietolog.data.PeriodSummary
 import ru.mydietolog.data.WorkoutRepository
 import ru.mydietolog.reminders.ReminderScheduler
 import java.io.File
@@ -32,13 +32,13 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
 
-enum class MainTab { DIARY, WORKOUTS }
+enum class MainTab { WORKOUTS, DIARY }
 
 sealed interface Screen {
     data object Day : Screen
     data object Edit : Screen
     data class Month(val month: YearMonth) : Screen
-    data class Export(val weekStart: LocalDate) : Screen
+    data class Export(val initialDate: LocalDate) : Screen
     data object Settings : Screen
 
     data object WorkoutsHome : Screen
@@ -128,7 +128,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), WorkoutNav {
     val theme = themeStore.choice
     val workouts = WorkoutController(workoutRepo, viewModelScope, this)
 
-    var tab by mutableStateOf(MainTab.DIARY)
+    var tab by mutableStateOf(MainTab.WORKOUTS)
 
     private val diaryStack = mutableStateListOf<Screen>(Screen.Day)
     private val workoutStack = mutableStateListOf<Screen>(Screen.WorkoutsHome)
@@ -340,20 +340,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app), WorkoutNav {
 
     fun photoFile(name: String): File = repo.photoFile(name)
 
-    fun weekSummary(start: LocalDate): WeekSummary = freshWeek(start)
+    fun weekSummary(start: LocalDate): PeriodSummary = periodSummary(start, start.plusDays(6))
 
-    fun exportFileName(week: WeekSummary) = exporter.fileName(week)
+    fun exportFileName(period: PeriodSummary) = exporter.fileName(period)
 
-    fun export(week: WeekSummary, onReady: (File) -> Unit) = runExport { onReady(buildZip(week)) }
+    fun export(period: PeriodSummary, onReady: (File) -> Unit) = runExport { onReady(buildZip(period)) }
 
-    fun exportToDownloads(week: WeekSummary, onDone: (Boolean) -> Unit) = runExport {
-        onDone(exporter.saveToDownloads(buildZip(week)))
+    fun exportToDownloads(period: PeriodSummary, onDone: (Boolean) -> Unit) = runExport {
+        onDone(exporter.saveToDownloads(buildZip(period)))
     }
 
-    private fun freshWeek(start: LocalDate) =
-        WeekSummary.build(start, meals.value, workouts.logs.value, marks.value)
+    private fun periodSummary(start: LocalDate, end: LocalDate) =
+        PeriodSummary.build(start, end, meals.value, workouts.logs.value, marks.value, bodyLog.value)
 
-    private suspend fun buildZip(week: WeekSummary) = exporter.buildZip(freshWeek(week.start), today())
+    private suspend fun buildZip(period: PeriodSummary) =
+        exporter.buildZip(periodSummary(period.start, period.end), today())
 
     private fun runExport(block: suspend () -> Unit) {
         if (busy) return

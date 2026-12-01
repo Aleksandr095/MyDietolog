@@ -6,29 +6,24 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 import java.time.LocalDate
 
 /** Вес, замеры и Семавик в body_log.json во внутренней памяти приложения. */
 class BodyLogRepository(context: Context) {
 
-    private val file = File(context.filesDir, "body_log.json")
+    private val file = DailyRecordFile(
+        file = File(context.filesDir, "body_log.json"),
+        key = "entries",
+        decode = { BodyLog.fromJson(it).takeUnless { entry -> entry.isEmpty } },
+        encode = BodyLog::toJson,
+    )
 
     private val _entries = MutableStateFlow<List<BodyLog>>(emptyList())
     val entries: StateFlow<List<BodyLog>> = _entries.asStateFlow()
 
     suspend fun load(): Unit = withContext(Dispatchers.IO) {
-        _entries.value = runCatching {
-            if (!file.exists()) emptyList()
-            else {
-                val arr = JSONObject(file.readText()).optJSONArray("entries") ?: return@runCatching emptyList()
-                (0 until arr.length()).mapNotNull { i ->
-                    runCatching { BodyLog.fromJson(arr.getJSONObject(i)) }.getOrNull()
-                }.filterNot { it.isEmpty }
-            }
-        }.getOrElse { emptyList() }
+        _entries.value = file.read()
     }
 
     suspend fun setWeight(date: LocalDate, weightKg: Double?) {
@@ -73,11 +68,7 @@ class BodyLogRepository(context: Context) {
     }
 
     private suspend fun persist(list: List<BodyLog>) = withContext(Dispatchers.IO) {
-        val root = JSONObject().apply {
-            put("version", 1)
-            put("entries", JSONArray(list.sortedBy { it.date }.map { it.toJson() }))
-        }
-        file.writeAtomic(root.toString())
+        file.write(list.sortedBy { it.date })
     }
 }
 

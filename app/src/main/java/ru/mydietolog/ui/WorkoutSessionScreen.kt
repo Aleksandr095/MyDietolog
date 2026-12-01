@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,7 +52,7 @@ fun WorkoutSessionScreen(vm: AppViewModel) {
     ) {
         ScreenHeader(
             title = draft.sessionName,
-            subtitle = "${Ru.weekdayDayMonth(draft.date)} · факт можно править",
+            subtitle = Ru.weekdayDayMonth(draft.date),
         )
 
         LazyColumn(
@@ -59,8 +60,23 @@ fun WorkoutSessionScreen(vm: AppViewModel) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                InfoBanner("Галочка у упражнения = факт выполнен. Подходы и минуты можно править позже.")
+            if (draft.exercises.isNotEmpty()) item {
+                val doneCount = draft.exercises.count { it.done }
+                val hasUncheckedSets = draft.exercises.any { exercise -> exercise.sets.any { !it.done } }
+                Column {
+                    Text(
+                        "Выполнено $doneCount из ${draft.exercises.size}",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Palette.ink,
+                    )
+                    TextButton(
+                        onClick = { vm.workouts.completeDraft() },
+                        enabled = doneCount < draft.exercises.size || hasUncheckedSets,
+                    ) {
+                        Text("Отметить все выполненными")
+                    }
+                }
             }
 
             items(draft.exercises, key = { it.id }) { ex ->
@@ -100,22 +116,12 @@ fun WorkoutSessionScreen(vm: AppViewModel) {
             }
         }
 
-        Row(
-            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            PrimaryButton(
-                "Сохранить",
-                onClick = { vm.workouts.finish() },
-                icon = AppIcons.check,
-                modifier = Modifier.weight(1f),
-            )
-            SecondaryButton(
-                "Завершить",
-                onClick = { vm.workouts.completeDraft() },
-                modifier = Modifier.weight(1f),
-            )
-        }
+        PrimaryButton(
+            "Сохранить и выйти",
+            onClick = { vm.workouts.finish() },
+            icon = AppIcons.check,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
+        )
     }
 }
 
@@ -200,7 +206,7 @@ private fun SetTable(ex: ExerciseDraft, onAddSet: () -> Unit, onChanged: () -> U
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("#", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Palette.muted, modifier = Modifier.width(28.dp))
-            Text("Вес", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Palette.muted, modifier = Modifier.weight(1f))
+            Text("Вес, кг", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Palette.muted, modifier = Modifier.weight(1f))
             Text("Повторы", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Palette.muted, modifier = Modifier.weight(1f))
             Box(Modifier.width(28.dp))
         }

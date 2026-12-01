@@ -7,23 +7,23 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,103 +34,101 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import ru.mydietolog.data.DaySummary
+import ru.mydietolog.data.PeriodSummary
 import ru.mydietolog.data.Ru
-import ru.mydietolog.data.WeekSummary
+import ru.mydietolog.data.weekStart
 import java.io.File
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+private enum class ExportDate { START, END }
 
 @Composable
-fun ExportScreen(vm: AppViewModel, initialStart: LocalDate) {
-    val all by vm.meals.collectAsState()
+fun ExportScreen(vm: AppViewModel, initialDate: LocalDate) {
+    val meals by vm.meals.collectAsState()
     val workouts by vm.workouts.logs.collectAsState()
     val marks by vm.marks.collectAsState()
-    var start by remember { mutableStateOf(initialStart) }
+    val bodyLog by vm.bodyLog.collectAsState()
+    val initialStart = initialDate.weekStart()
+    var startDay by rememberSaveable(initialDate) { mutableStateOf(initialStart.toEpochDay()) }
+    var endDay by rememberSaveable(initialDate) { mutableStateOf(initialStart.plusDays(6).toEpochDay()) }
+    var editing by rememberSaveable(initialDate) { mutableStateOf<ExportDate?>(null) }
+    val start = LocalDate.ofEpochDay(startDay)
+    val end = LocalDate.ofEpochDay(endDay)
     val context = LocalContext.current
     val today = vm.today()
-    val week = WeekSummary.build(start, all, workouts, marks)
-    val incomplete = week.incompleteDays(today)
-    val canExport = week.mealCount > 0 || week.workoutCount > 0 || week.days.any { it.hasMarks }
+    val period = remember(start, end, meals, workouts, marks, bodyLog) {
+        if (end.isBefore(start)) null else PeriodSummary.build(start, end, meals, workouts, marks, bodyLog)
+    }
+    val canExport = !vm.busy && period?.days?.any { it.hasContent } == true
 
     Column(Modifier.fillMaxSize().background(Palette.bg)) {
-        ScreenHeader(title = "Выгрузка недели", onBack = { vm.back() })
+        ScreenHeader(title = "Выгрузка", onBack = { vm.back() })
 
         Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SecondaryButton(
+                "С ${start.format(exportDateFormat)}",
+                onClick = { editing = ExportDate.START },
+                enabled = !vm.busy,
+            )
+            SecondaryButton(
+                "По ${end.format(exportDateFormat)}",
+                onClick = { editing = ExportDate.END },
+                enabled = !vm.busy,
+            )
+        }
+
+        LazyColumn(
+            Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val boxShape = RoundedCornerShape(18.dp)
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(boxShape)
-                    .background(Palette.surface)
-                    .border(1.dp, Palette.line, boxShape)
-                    .padding(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RoundIcon(AppIcons.left, "Предыдущая неделя", { start = start.minusWeeks(1) })
-                Text(
-                    Ru.weekRange(start),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Palette.ink,
-                    modifier = Modifier.weight(1f),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-                RoundIcon(AppIcons.right, "Следующая неделя", { start = start.plusWeeks(1) })
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Stat("7", "дней", Modifier.weight(1f))
-                Stat(week.mealCount.toString(), Ru.plural(week.mealCount, "приём", "приёма", "приёмов"), Modifier.weight(1f))
-                Stat(week.workoutCount.toString(), Ru.plural(week.workoutCount, "тренировка", "тренировки", "тренировок"), Modifier.weight(1f))
-            }
-
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(boxShape)
-                    .background(Palette.surface)
-                    .border(1.dp, Palette.line, boxShape)
-                    .padding(horizontal = 14.dp, vertical = 4.dp),
-            ) {
-                week.days.forEachIndexed { i, day ->
-                    Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(Ru.shortDay(day.date), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Palette.ink, modifier = Modifier.weight(1f))
-                        Text(
-                            dayLineSummary(day),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Palette.muted,
-                        )
+            if (period == null) {
+                item { InfoBanner("Дата окончания должна быть не раньше даты начала.", warning = true) }
+            } else {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val days = period.days.size
+                        Stat(days.toString(), Ru.plural(days, "день", "дня", "дней"), Modifier.weight(1f))
+                        Stat(period.mealCount.toString(), Ru.plural(period.mealCount, "приём", "приёма", "приёмов"), Modifier.weight(1f))
+                        Stat(period.workoutCount.toString(), Ru.plural(period.workoutCount, "тренировка", "тренировки", "тренировок"), Modifier.weight(1f))
                     }
-                    if (i < week.days.lastIndex) HorizontalDivider(color = Palette.line)
                 }
-            }
-
-            if (incomplete.isNotEmpty()) {
-                val text = incomplete.joinToString("; ") { d ->
-                    "${Ru.dayMonth(d.date)} — нет ${d.missingMain.joinToString(", ") { it.genitive }}"
+                if (period.days.none { it.hasContent }) {
+                    item { InfoBanner("За выбранные даты нет записей.") }
                 }
-                InfoBanner("Неполные дни: $text. В архиве они будут помечены.", warning = true)
-            }
-
-            Row(
-                Modifier.padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(AppIcons.download, contentDescription = null, tint = Palette.muted, modifier = Modifier.size(20.dp))
-                Text(
-                    "${vm.exportFileName(week)}\ndiary.md · diary.json · photos/\nпитание, тренировки и отметки дня",
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Palette.muted,
-                )
+                val incomplete = period.incompleteDays(today).size
+                if (incomplete > 0) {
+                    item { InfoBanner("Дней с неполным дневником питания: $incomplete. Они будут отмечены в архиве.") }
+                }
+                item {
+                    Text(
+                        "${vm.exportFileName(period)}\ndiary.md · diary.json · photos/\nТренировки, питание, отметки дня, месячные, вес, замеры и Семавик",
+                        fontSize = 13.sp,
+                        color = Palette.muted,
+                    )
+                }
+                itemsIndexed(period.days, key = { _, day -> day.date.toEpochDay() }) { i, day ->
+                    Column {
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 38.dp).padding(vertical = 5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                day.date.format(exportDateFormat),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Palette.ink,
+                            )
+                            Text(dayLineSummary(day), fontSize = 14.sp, color = Palette.muted)
+                        }
+                        if (i < period.days.lastIndex) HorizontalDivider(color = Palette.line)
+                    }
+                }
             }
         }
 
@@ -140,26 +138,42 @@ fun ExportScreen(vm: AppViewModel, initialStart: LocalDate) {
         ) {
             PrimaryButton(
                 if (vm.busy) "Собираю архив…" else "Создать архив и поделиться",
-                onClick = { vm.export(week) { zip -> share(context, zip) } },
+                onClick = { period?.let { vm.export(it) { zip -> share(context, zip) } } },
                 icon = AppIcons.share,
-                enabled = !vm.busy && canExport,
+                enabled = canExport,
             )
             SecondaryButton(
                 "Только сохранить в «Загрузки»",
                 onClick = {
-                    vm.exportToDownloads(week) { ok ->
-                        Toast.makeText(
-                            context,
-                            if (ok) "Сохранено: Загрузки/MyDietolog" else "Не удалось сохранить архив",
-                            Toast.LENGTH_LONG,
-                        ).show()
+                    period?.let { summary ->
+                        vm.exportToDownloads(summary) { ok ->
+                            Toast.makeText(
+                                context,
+                                if (ok) "Сохранено в «Загрузки/MyFitness»" else "Не удалось сохранить архив",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
                     }
                 },
-                enabled = !vm.busy && canExport,
+                enabled = canExport,
             )
         }
     }
+
+    editing?.let { field ->
+        DateSelectionDialog(
+            initial = if (field == ExportDate.START) start else end,
+            onDismiss = { editing = null },
+            onPick = { date ->
+                if (field == ExportDate.START) startDay = date.toEpochDay() else endDay = date.toEpochDay()
+                editing = null
+            },
+            showModeToggle = true,
+        )
+    }
 }
+
+private val exportDateFormat = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 
 private fun dayLineSummary(day: DaySummary): String {
     if (!day.hasContent) return "нет записей"
@@ -169,9 +183,10 @@ private fun dayLineSummary(day: DaySummary): String {
         if (day.photoCount > 0) parts += Ru.photos(day.photoCount)
     }
     if (day.workouts.isNotEmpty()) {
-        parts += "${day.workouts.size} ${Ru.plural(day.workouts.size, "трен.", "трен.", "трен.")}"
+        parts += "${day.workouts.size} трен."
     }
     if (day.hasMarks) parts += "отметки"
+    if (day.hasBody) parts += "вес и здоровье"
     return parts.joinToString(" · ")
 }
 

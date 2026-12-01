@@ -69,7 +69,7 @@ fun DayScreen(vm: AppViewModel) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("MyDietolog", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.muted)
+                Text("MyFitness", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.muted)
                 Text(Ru.monthYear(date), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Palette.ink)
             }
             RoundIcon(AppIcons.left, "Предыдущая неделя", { vm.selectedDate = date.minusWeeks(1) })
@@ -150,7 +150,6 @@ fun DayScreen(vm: AppViewModel) {
                 color = Palette.ink,
                 modifier = Modifier.weight(1f),
             )
-            Text("$filled из 4", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.muted)
         }
 
         val circleOrder = listOf(MealType.BREAKFAST, MealType.LUNCH, MealType.SNACK, MealType.DINNER)
@@ -168,12 +167,13 @@ fun DayScreen(vm: AppViewModel) {
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item(key = "meal_circles_$date") {
-                MealCircleRow(
-                    meals = dayMeals,
-                    order = circleOrder,
-                    onOpen = { openType(it) },
-                    onAdd = { openType(it) },
+            item(key = "body_log_$date") {
+                BodyLogCard(
+                    selectedDate = date,
+                    entries = bodyLog,
+                    onSaveWeight = vm::saveWeight,
+                    onSaveMeasurements = vm::saveMeasurements,
+                    onSaveSemavik = vm::saveSemavik,
                 )
             }
             item(key = "day_marks_$date") {
@@ -185,24 +185,21 @@ fun DayScreen(vm: AppViewModel) {
                     onMenstruation = vm::setMenstruation,
                 )
             }
-            item(key = "body_log_$date") {
-                BodyLogCard(
-                    selectedDate = date,
-                    entries = bodyLog,
-                    onSaveWeight = vm::saveWeight,
-                    onSaveMeasurements = vm::saveMeasurements,
-                    onSaveSemavik = vm::saveSemavik,
+            item(key = "meal_circles_$date") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Питание", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Palette.ink, modifier = Modifier.weight(1f))
+                    Text("$filled из 4", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.muted)
+                }
+                Spacer(Modifier.height(6.dp))
+                MealCircleRow(
+                    meals = dayMeals,
+                    order = circleOrder,
+                    onOpen = { openType(it) },
+                    onAdd = { openType(it) },
                 )
             }
         }
 
-        Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp)) {
-            PrimaryButton(
-                "Выгрузить неделю",
-                onClick = { vm.push(Screen.Export(weekStart)) },
-                icon = AppIcons.download,
-            )
-        }
         pickMeals?.let { meals ->
             AlertDialog(
                 onDismissRequest = { pickMeals = null },

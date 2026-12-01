@@ -94,7 +94,7 @@ fun BodyLogCard(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            "Вес, замеры, Семавик",
+            "Вес и здоровье",
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = Palette.muted,
@@ -224,7 +224,7 @@ fun BodyLogCard(
             BodySection.MEASURES -> measures.date
             BodySection.SEMAVIK -> semavik.date
         }
-        BodyDateDialog(
+        DateSelectionDialog(
             initial = initial,
             onDismiss = { picking = null },
             onPick = { picked ->
@@ -349,10 +349,11 @@ private fun TextField(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BodyDateDialog(
+internal fun DateSelectionDialog(
     initial: LocalDate,
     onDismiss: () -> Unit,
     onPick: (LocalDate) -> Unit,
+    showModeToggle: Boolean = false,
 ) {
     val state = rememberDatePickerState(
         initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
@@ -375,7 +376,7 @@ private fun BodyDateDialog(
             TextButton(onClick = onDismiss) { Text("Отмена", color = Palette.accent) }
         },
     ) {
-        DatePicker(state = state, showModeToggle = false)
+        DatePicker(state = state, showModeToggle = showModeToggle)
     }
 }
 
