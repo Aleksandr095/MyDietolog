@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,10 +55,11 @@ fun DayMarksCard(
     marks: DayMarks?,
     allMarks: List<DayMarks>,
     onChange: ((DayMarks) -> DayMarks) -> Unit,
-    onMenstruation: (LocalDate, LocalDate, Boolean?) -> Unit,
+    onMenstruation: (LocalDate, LocalDate, Boolean?, Pair<LocalDate, LocalDate>?) -> Unit,
 ) {
     var scale by remember { mutableStateOf<MarkScale?>(null) }
     var periodOpen by remember { mutableStateOf(false) }
+    var lastSavedStart by rememberSaveable(date) { mutableStateOf<Long?>(null) }
     val shape = RoundedCornerShape(22.dp)
     Column(
         Modifier
@@ -124,17 +126,22 @@ fun DayMarksCard(
         }
     }
     if (periodOpen) {
+        val span = remember(date) {
+            lastSavedStart?.let { menstruationSpanContaining(LocalDate.ofEpochDay(it), allMarks) }
+                ?: menstruationSpanContaining(date, allMarks)
+        }
         MenstruationPeriodDialog(
             date = date,
-            allMarks = allMarks,
+            span = span,
             onDismiss = { periodOpen = false },
             onSave = { from, to ->
+                lastSavedStart = from.toEpochDay()
                 periodOpen = false
-                onMenstruation(from, to, true)
+                onMenstruation(from, to, true, span)
             },
             onClear = { from, to ->
                 periodOpen = false
-                onMenstruation(from, to, null)
+                onMenstruation(from, to, null, null)
             },
         )
     }
@@ -144,13 +151,12 @@ fun DayMarksCard(
 @Composable
 private fun MenstruationPeriodDialog(
     date: LocalDate,
-    allMarks: List<DayMarks>,
+    span: Pair<LocalDate, LocalDate>?,
     onDismiss: () -> Unit,
     onSave: (LocalDate, LocalDate) -> Unit,
     onClear: (LocalDate, LocalDate) -> Unit,
 ) {
-    val span = remember(date, allMarks) { menstruationSpanContaining(date, allMarks) }
-    val monthMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    val monthMillis = (span?.first ?: date).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
     val state = rememberDateRangePickerState(
         initialDisplayedMonthMillis = monthMillis,
         initialSelectedStartDateMillis = span?.first?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
